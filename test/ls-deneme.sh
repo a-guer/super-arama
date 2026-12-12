@@ -18,7 +18,9 @@ echo "LaunchServices: $(basename "$KAYNAK") ($(plutil -extract CFBundleShortVers
 vtool -show-build "$APP/Contents/MacOS/"* 2>/dev/null | grep -E "minos|sdk|architecture" | sed 's/^/  · /'
 cikti="$GECICI/cikti.txt"
 : >"$cikti"
-if hata=$(open -n -W --stdout "$cikti" --stderr "$cikti" "$APP" --args --ara settings 2>&1); then
+# -W kullanılmaz: uygulama --ara ile hemen çıkar, open beklemeye yetişemeyebilir.
+if hata=$(open -n --stdout "$cikti" --stderr "$cikti" "$APP" --args --ara settings 2>&1); then
+    for _ in $(seq 40); do grep -q "System Settings.app" "$cikti" && break; sleep 0.25; done
     if grep -q "System Settings.app" "$cikti"; then
         printf '  \033[32m✓\033[0m %s\n' "LaunchServices açtı, uygulama çalıştı"
         exit 0
