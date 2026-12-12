@@ -1,5 +1,6 @@
-// Ayarlar penceresi: yüklü her uygulamanın yanında bir anahtar. Kapatılan
-// uygulamalar aramada ve § listesinde çıkmaz. Pencere, Super Arama Finder'dan,
+// Ayarlar penceresi: üstte kutunun ışıltısı (Isilti.swift) için bir anahtar; altında
+// yüklü her uygulamanın yanında bir anahtar. Kapatılan uygulamalar aramada ve
+// § listesinde çıkmaz. Pencere, Super Arama Finder'dan,
 // Launchpad'den ya da Spotlight'tan açılınca gelir (main.swift); arama kutusundan
 // girilmez.
 
@@ -36,6 +37,23 @@ final class Ayarlar: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSea
         pencere.minSize = NSSize(width: 360, height: 300)
         pencere.collectionBehavior = [.moveToActiveSpace]
 
+        let isiltiYazisi = NSTextField(labelWithString: "Kutu açılınca kenarı renkli ışıldasın")
+        isiltiYazisi.lineBreakMode = .byTruncatingTail
+        let isiltiAnahtari = NSSwitch()
+        isiltiAnahtari.state = Isilti.acik ? .on : .off
+        isiltiAnahtari.target = self
+        isiltiAnahtari.action = #selector(isiltiDegisti(_:))
+        isiltiAnahtari.setAccessibilityLabel(isiltiYazisi.stringValue)
+        // Yazı boşluğu doldurur, anahtar sağa yaslanır.
+        isiltiYazisi.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        isiltiYazisi.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let isiltiSatiri = NSStackView(views: [isiltiYazisi, isiltiAnahtari])
+        isiltiSatiri.orientation = .horizontal
+        isiltiSatiri.spacing = 10
+
+        let ayrac = NSBox()
+        ayrac.boxType = .separator
+
         let aciklama = NSTextField(wrappingLabelWithString:
             "Kapattığınız uygulamalar aramada ve § listesinde çıkmaz.")
         aciklama.textColor = .secondaryLabelColor
@@ -58,12 +76,12 @@ final class Ayarlar: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSea
         kaydirma.hasVerticalScroller = true
         kaydirma.borderType = .noBorder
 
-        let yigin = NSStackView(views: [aciklama, suzgec, kaydirma])
+        let yigin = NSStackView(views: [isiltiSatiri, ayrac, aciklama, suzgec, kaydirma])
         yigin.orientation = .vertical
         yigin.alignment = .leading
         yigin.spacing = 10
         yigin.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
-        for gorunum in [aciklama, suzgec, kaydirma] {
+        for gorunum in [isiltiSatiri, ayrac, aciklama, suzgec, kaydirma] {
             gorunum.widthAnchor.constraint(equalTo: yigin.widthAnchor, constant: -32).isActive = true
         }
         pencere.contentView = yigin
@@ -113,6 +131,10 @@ final class Ayarlar: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSea
             anahtar.centerYAnchor.constraint(equalTo: kap.centerYAnchor),
         ])
         return kap
+    }
+
+    @objc private func isiltiDegisti(_ anahtar: NSSwitch) {
+        UserDefaults.standard.set(anahtar.state == .on, forKey: Isilti.ayarAnahtari)
     }
 
     @objc private func degisti(_ anahtar: NSSwitch) {

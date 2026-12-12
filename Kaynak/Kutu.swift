@@ -32,6 +32,9 @@ private let webAramalari: [String: (yazi: String, adres: String)] = [
 ]
 private let ic: CGFloat = 10
 private let kose: CGFloat = 20
+// Pencere kutudan her yanda bu kadar büyüktür; ışıltının halesi ve gölge bu saydam
+// boşluğa taşar.
+let pay: CGFloat = 44
 
 private enum Satir {
     case baslik(String)
@@ -43,8 +46,32 @@ final class KutuPaneli: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
+// Pencerenin içeriği: ortada kutu, çevresinde saydam pay. Paya tıklamak kutunun
+// dışına tıklamaktır.
+final class KutuKabi: NSView {
+    var disariTiklandi: () -> Void = {}
+    var kutu: NSRect { bounds.insetBy(dx: pay, dy: pay) }
+
+    override func layout() {
+        super.layout()
+        for case let uyan as KutuyaUyar in subviews {
+            uyan.yerlestir(kutu: kutu, yaricap: kose)
+        }
+    }
+
+    override func mouseDown(with olay: NSEvent) {
+        if kutu.contains(convert(olay.locationInWindow, from: nil)) {
+            super.mouseDown(with: olay)
+        } else {
+            disariTiklandi()
+        }
+    }
+}
+
 final class Kutu: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
     private let panel: KutuPaneli
+    private let kap = KutuKabi()
+    private let isilti = Isilti()
     private let giris = NSTextField()
     private let tablo = SecimTablosu()
     private let kaydirma = NSScrollView()
@@ -63,7 +90,7 @@ final class Kutu: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTableViewDa
 
     init(dizin: UygulamaDizini) {
         self.dizin = dizin
-        panel = KutuPaneli(contentRect: NSRect(x: 0, y: 0, width: kutuGenisligi, height: 60),
+        panel = KutuPaneli(contentRect: NSRect(x: 0, y: 0, width: kutuGenisligi + 2 * pay, height: 60 + 2 * pay),
                            styleMask: [.borderless, .nonactivatingPanel],
                            backing: .buffered, defer: false)
         super.init()
@@ -74,19 +101,35 @@ final class Kutu: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTableViewDa
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false // gölgeyi KutuGolgesi çizer
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.delegate = self
 
-        // Bulanık zemin yuvarlak bir maskeyle kesilir; macOS pencere gölgesini de bu
-        // maskeye göre çizer, böylece köşelerde dikdörtgen gölge ya da zemin kalmaz.
+        // Bulanık zemin yuvarlak bir maskeyle kesilir, köşelerde dikdörtgen zemin kalmaz.
         let zemin = NSVisualEffectView()
         zemin.material = .popover
         zemin.blendingMode = .behindWindow
         zemin.state = .active
         zemin.maskImage = Self.koseMaskesi(kose)
-        panel.contentView = zemin
+        panel.contentView = kap
+        kap.disariTiklandi = { [weak self] in self?.kapat() }
+
+        // Alttan üste: hale, gölge, kutu, ışıltının keskin çizgisi.
+        let golge = KutuGolgesi()
+        for katman in [isilti.hale, golge, zemin, isilti.cizgi] as [NSView] {
+            katman.frame = kap.bounds
+            katman.autoresizingMask = [.width, .height]
+            kap.addSubview(katman)
+        }
+        zemin.autoresizingMask = []
+        zemin.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            zemin.leadingAnchor.constraint(equalTo: kap.leadingAnchor, constant: pay),
+            zemin.trailingAnchor.constraint(equalTo: kap.trailingAnchor, constant: -pay),
+            zemin.topAnchor.constraint(equalTo: kap.topAnchor, constant: pay),
+            zemin.bottomAnchor.constraint(equalTo: kap.bottomAnchor, constant: -pay),
+        ])
         let icerik = zemin
 
         let buyutec = NSImageView(image: NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)!)
@@ -173,10 +216,18 @@ final class Kutu: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTableViewDa
         } else {
             // Uygulama etkin değil; makeKeyAndOrderFront kutuyu öndeki uygulamanın
             // pencerelerinin arkasında bırakabiliyor. Önce her durumda öne alınır.
+            panel.alphaValue = 0
             panel.orderFrontRegardless()
             panel.makeKey()
             panel.makeFirstResponder(giris)
+            NSAnimationContext.runAnimationGroup { baglam in
+                baglam.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.12
+                baglam.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 1
+            }
         }
+        kap.layoutSubtreeIfNeeded()
+        isilti.baslat(karanlik: kap.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
     }
 
     func yaz(_ metin: String) {
@@ -192,6 +243,7 @@ final class Kutu: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTableViewDa
         gorunum.cacheDisplay(in: gorunum.bounds, to: bitmap)
         try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: yol))
         print("cerceve \(panel.frame) ekran \(panel.screen?.frame ?? .zero) anahtar \(panel.isKeyWindow) secili \(tablo.selectedRow)")
+        print("isilti \(isilti.durum.rawValue) pay \(Int((panel.frame.width - kap.kutu.width) / 2)) kutu \(Int(kap.kutu.width))x\(Int(kap.kutu.height))")
         for satir in satirlar {
             switch satir {
             case let .baslik(m): print("baslik \(m)")
@@ -209,19 +261,21 @@ final class Kutu: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTableViewDa
         dosyaIsi?.cancel()
         dosyalar.iptal()
         giris.stringValue = ""
+        isilti.durdur()
         panel.orderOut(nil)
     }
 
-    // İmlecin bulunduğu ekranda, ortada ve üstten ekranın beşte biri aşağıda.
+    // Kutu imlecin bulunduğu ekranda, ortada ve üstten ekranın beşte biri aşağıda;
+    // pencere kutudan her yanda `pay` kadar büyük.
     private func konumla() {
         let fare = NSEvent.mouseLocation
         let ekran = NSScreen.screens.first { NSMouseInRect(fare, $0.frame, false) } ?? NSScreen.main!
         let alan = ekran.frame
         let genislik = min(kutuGenisligi, alan.width - 2 * ekranPayi)
-        let yukseklik = panel.frame.height
+        let yukseklik = panel.frame.height - 2 * pay
         let ust = alan.maxY - alan.height * ustOrani
-        panel.setFrame(NSRect(x: alan.midX - genislik / 2, y: ust - yukseklik, width: genislik, height: yukseklik),
-                       display: false)
+        let kutu = NSRect(x: alan.midX - genislik / 2, y: ust - yukseklik, width: genislik, height: yukseklik)
+        panel.setFrame(kutu.insetBy(dx: -pay, dy: -pay), display: false)
     }
 
     // Kutu yalnızca aşağı doğru büyür; üst kenarı yerinde kalır.
@@ -229,10 +283,10 @@ final class Kutu: NSObject, NSWindowDelegate, NSTextFieldDelegate, NSTableViewDa
         let liste = satirlar.isEmpty ? 0 : min(tablo.satirlarinYuksekligi(), listeEnCok)
         listeYuksekligi.constant = liste
         let ust = panel.frame.maxY
-        let yukseklik = 16 + giris.intrinsicContentSize.height + 12 + liste + (satirlar.isEmpty ? 4 : ic)
+        let kutuYuksekligi = 16 + giris.intrinsicContentSize.height + 12 + liste + (satirlar.isEmpty ? 4 : ic)
+        let yukseklik = kutuYuksekligi + 2 * pay
         panel.setFrame(NSRect(x: panel.frame.minX, y: ust - yukseklik, width: panel.frame.width, height: yukseklik),
                        display: true)
-        panel.invalidateShadow()
     }
 
     // Esnetilebilir yuvarlak köşe: köşeler sabit kalır, yalnızca kenarlar uzar.
