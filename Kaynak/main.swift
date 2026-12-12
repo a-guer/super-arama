@@ -15,21 +15,31 @@
 //                                      kutu görünmez açılır (test/test.sh bunu kullanır)
 //   "Super Arama" --ayarlar            ayarlar penceresiyle başlatır
 //   "Super Arama" --eslemeyi-kaldir    sağ ⌘'i geri ⌘ yapar ve çıkar (kaldir.sh)
+//
+// Homebrew (Keceli Mağaza) kurunca uygulamayı `--ilk-kurulum` ile bir kez açar: bu
+// kullanıcıya kurulu değilse sormadan kurar, kuruluysa yalnız başlatır.
 
 import AppKit
 import Carbon.HIToolbox
 
 let kimlik = "me.guer.super-arama"
 let ayarlarBildirimi = Notification.Name("\(kimlik).ayarlar")
+let baslaticiYolu = NSHomeDirectory() + "/Library/LaunchAgents/\(kimlik).plist"
+
+UserDefaults.standard.register(defaults: [Isilti.ayarAnahtari: true])
 
 final class Temsilci: NSObject, NSApplicationDelegate {
     private let dizin = UygulamaDizini()
     private lazy var kutu = Kutu(dizin: dizin)
     private lazy var ayarlar = Ayarlar(dizin: dizin)
     private var kisayol: EventHotKeyRef?
+    private var gozcu: PaketGozcusu?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = kutu
+        if ProcessInfo.processInfo.environment["SUPER_ARAMA_AJAN"] != nil {
+            gozcu = PaketGozcusu { [weak self] in self?.paketGitti() }
+        }
         let deneme = CommandLine.arguments.contains("--resim")
         if deneme { kutu.gorunmez = true } else { kisayoluKur() }
 
@@ -53,6 +63,15 @@ final class Temsilci: NSObject, NSApplicationDelegate {
                 exit(0)
             }
         }
+    }
+
+    // Paket taşındı ya da silindi (brew upgrade / uninstall): sağ ⌘ geri ⌘ olur ve
+    // uygulama çıkar. Yeni paket aynı yere gelince launchd yeni sürümü başlatır
+    // (başlatıcıdaki PathState); gelmezse bir daha başlamaz. Yeni sürüm eşlemeyi
+    // yeniden kurar.
+    private func paketGitti() {
+        if UserDefaults.standard.string(forKey: "kisayol") ?? "sag-cmd" == "sag-cmd" { Eslem.kaldir() }
+        exit(0)
     }
 
     // Uygulama çalışırken Finder'dan, Launchpad'den ya da Spotlight'tan açılınca
@@ -108,9 +127,33 @@ final class Temsilci: NSObject, NSApplicationDelegate {
     }
 }
 
+// Uygulamanın kendi paketini izler; paket yerinden gidince haber verir.
+final class PaketGozcusu {
+    private var kaynaklar: [DispatchSourceFileSystemObject] = []
+
+    init(gitti: @escaping () -> Void) {
+        // Paket klasörü bütün olarak taşınınca klasör, tek tek silinince çalıştırılabilir
+        // dosya haber verir.
+        for yol in [Bundle.main.bundlePath, Bundle.main.executablePath].compactMap({ $0 }) {
+            let fd = open(yol, O_EVTONLY)
+            guard fd >= 0 else { continue }
+            let kaynak = DispatchSource.makeFileSystemObjectSource(
+                fileDescriptor: fd, eventMask: [.delete, .rename, .revoke], queue: .main)
+            kaynak.setEventHandler(handler: gitti)
+            kaynak.setCancelHandler { close(fd) }
+            kaynak.resume()
+            kaynaklar.append(kaynak)
+        }
+    }
+}
+
 if CommandLine.arguments.contains("--eslemeyi-kaldir") {
     Eslem.kaldir()
     exit(0)
+}
+
+if CommandLine.arguments.contains("--ilk-kurulum") {
+    ilkKurulum()
 }
 
 if let i = CommandLine.arguments.firstIndex(of: "--ara") {
@@ -141,18 +184,40 @@ if !denemeKipi, ProcessInfo.processInfo.environment["SUPER_ARAMA_AJAN"] == nil {
         exit(0)
     }
     UserDefaults.standard.set(true, forKey: "ayarlariAc")
-    let launchctl = Process()
-    launchctl.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-    launchctl.arguments = ["kickstart", "gui/\(getuid())/\(kimlik)"]
-    launchctl.standardError = FileHandle.nullDevice
-    try? launchctl.run()
-    launchctl.waitUntilExit()
-    if launchctl.terminationStatus == 0 { exit(0) }
+    if launchctl(["kickstart", "gui/\(getuid())/\(kimlik)"]) == 0 { exit(0) }
     UserDefaults.standard.removeObject(forKey: "ayarlariAc")
     kurulumuOner()
 }
 
-// Uygulama paketindeki kur.sh'i (derle.sh koyar) bu paketi kaynak vererek çalıştırır.
+// Homebrew kurduktan ya da yükselttikten sonra (cask'taki postflight_steps): başlatıcı
+// zaten bu pakete bakıyorsa yalnız başlatır, yoksa sormadan kurar ve haber verir.
+func ilkKurulum() -> Never {
+    let kayitli = (NSDictionary(contentsOfFile: baslaticiYolu)?["ProgramArguments"] as? [String])?.last
+    if let kayitli, let bu = Bundle.main.executablePath,
+       URL(fileURLWithPath: kayitli).standardizedFileURL == URL(fileURLWithPath: bu).standardizedFileURL {
+        let alan = "gui/\(getuid())"
+        if launchctl(["kickstart", "\(alan)/\(kimlik)"]) != 0 { // yüklü değilse önce yükle
+            _ = launchctl(["bootstrap", alan, baslaticiYolu])
+        }
+        exit(0)
+    }
+    NSApplication.shared.setActivationPolicy(.accessory)
+    kurVeBildir()
+}
+
+@discardableResult
+func launchctl(_ argumanlar: [String]) -> Int32 {
+    let islem = Process()
+    islem.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    islem.arguments = argumanlar
+    islem.standardOutput = FileHandle.nullDevice
+    islem.standardError = FileHandle.nullDevice
+    guard (try? islem.run()) != nil else { return -1 }
+    islem.waitUntilExit()
+    return islem.terminationStatus
+}
+
+// Kurulu değilken Finder'dan ya da Spotlight'tan açıldı: sorar, sonra kurar.
 func kurulumuOner() -> Never {
     NSApplication.shared.setActivationPolicy(.accessory)
     NSApplication.shared.activate()
@@ -166,7 +231,12 @@ func kurulumuOner() -> Never {
     soru.addButton(withTitle: "Kur")
     soru.addButton(withTitle: "Vazgeç")
     guard soru.runModal() == .alertFirstButtonReturn else { exit(0) }
+    kurVeBildir()
+}
 
+// Uygulama paketindeki kur.sh'i (derle.sh koyar) bu paketi kaynak vererek çalıştırır;
+// paket bir Applications klasöründeyse kur.sh onu yerinde kurar.
+func kurVeBildir() -> Never {
     let kur = Process()
     let cikti = Pipe()
     kur.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -183,6 +253,7 @@ func kurulumuOner() -> Never {
     }
     let basarili = kur.terminationStatus == 0 && !kur.isRunning
 
+    NSApplication.shared.activate()
     let sonuc = NSAlert()
     if basarili {
         sonuc.messageText = "Super Arama kuruldu"
