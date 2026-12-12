@@ -47,12 +47,12 @@ cask "super-arama" do
         writable_base:  :appdir
   end
 
-  caveats "Kurulumu bitirmek için Super Arama'yı bir kez açın: open -a 'Super Arama'"
-
   zap trash: [
     "~/Library/LaunchAgents/me.guer.super-arama.plist",
     "~/Library/Preferences/me.guer.super-arama.plist",
   ]
+
+  caveats "Kurulumu bitirmek için Super Arama'yı bir kez açın: open -a 'Super Arama'"
 end
 CASK
 }
