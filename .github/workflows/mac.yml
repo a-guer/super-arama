@@ -27,8 +27,16 @@ jobs:
       - name: Derle (evrensel, macOS 27 SDK)
         run: ./derle.sh
 
-      - name: Davranış denemesi
-        run: test/test.sh
+      - name: Davranış denemesi (Hareketi Azalt açık)
+        run: |
+          defaults write com.apple.universalaccess reduceMotion -bool true || true
+          test/test.sh
+
+      - name: Davranış denemesi (Hareketi Azalt kapalı)
+        run: |
+          defaults write com.apple.universalaccess reduceMotion -bool false || true
+          defaults write com.apple.universalaccess reduceTransparency -bool false || true
+          test/test.sh
 
       - name: LaunchServices ile açılış (Finder/Spotlight, ayarlar)
         run: test/ls-deneme.sh

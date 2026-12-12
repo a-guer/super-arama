@@ -61,8 +61,15 @@ fi
 bak "önekten sonra boşluk yoksa uygulama araması" "$(kutu "sg")" "durum Bulunamadı"
 
 echo "Işıltı"
-bak "açılınca kenar ışıldar" "$(kutu ayar)" "isilti donuyor"
-bak "pencere kutudan her yanda pay kadar büyük" "$(kutu ayar)" "isilti donuyor pay 44 kutu 600x"
+# Hareketi Azalt açıksa ışıltı dönmez, yalnızca belirir.
+if [[ "$(defaults read com.apple.universalaccess reduceMotion 2>/dev/null)" == 1 ]]; then
+    isilti="isilti sabit"
+    bilgi "Hareketi Azalt açık"
+else
+    isilti="isilti donuyor"
+fi
+bak "açılınca kenar ışıldar" "$(kutu ayar)" "$isilti"
+bak "pencere kutudan her yanda pay kadar büyük" "$(kutu ayar)" "$isilti pay 44 kutu 600x"
 defaults write "$ETIKET" isilti -bool false
 bak "ayarlardan kapatılınca ışıldamaz" "$(kutu ayar)" "isilti kapali"
 defaults delete "$ETIKET" isilti
