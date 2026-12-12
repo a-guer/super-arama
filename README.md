@@ -47,15 +47,18 @@ Intel). Her sürüm GitHub Actions'ta macOS 27 üzerinde derlenir ve denenir
 ### Homebrew (Keceli Mağaza)
 
 ```bash
-brew install --cask keceli/magaza/super-arama     # kurar ve hemen başlatır
+brew install --cask keceli/magaza/super-arama     # /Applications'a kurar
+open -a "Super Arama"                             # bir kez: sormadan kurulur ve başlar
 brew upgrade --cask super-arama                   # yeni sürüm kendiliğinden açılır
 brew uninstall --cask --zap super-arama           # durdurur, sağ ⌘ yine ⌘ olur, ayarları siler
 ```
 
-Uygulama `/Applications`'a kurulur; Homebrew onu bir kez `--ilk-kurulum` ile açar, o da
-başlatıcıyı (LaunchAgent) yerinde kurar. Başlatıcı uygulama dosyası varken onu açık tutar
-(`PathState`); güncellemede eski paket gidince uygulama çıkar, yeni paket gelince yeni
-sürüm başlar. Her sürümün dmg'si GitHub'daki sürüm sayfasında da durur.
+Homebrew'un kurulum sonrası adımları korumalı alanda koşar ve uygulama açamaz; bu yüzden
+ilk açılışı kullanıcı yapar. Applications klasöründeki Super Arama ilk açılışta başlatıcıyı
+(LaunchAgent) yerinde, sormadan kurar. Başlatıcı uygulama dosyası varken onu açık tutar
+(`PathState`); güncellemede eski paket gidince uygulama çıkar, yeni paket gelince yeni sürüm
+başlar. Eski `~/Applications` kopyası varsa kaldırılır. Her sürümün dmg'si GitHub'daki
+sürüm sayfasında da durur.
 
 ### Kaynaktan
 

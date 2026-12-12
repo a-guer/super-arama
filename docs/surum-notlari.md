@@ -6,4 +6,4 @@
   yeniyse Finder/Spotlight uygulamayı açmıyordu. Derleme artık hedefi açıkça macOS 26.0'a sabitler.
 - Kutu açılınca kenarı Google'ın dört rengiyle ışıldar: renkler kenarda döner, yumuşak bir hale dışarı taşar.
   Ayarlardan kapatılabilir; Hareketi Azalt açıksa dönmez.
-- Homebrew cask ile kurulum (Keceli Mağaza): kurunca kendiliğinden başlar, güncellenince yeni sürüm kendiliğinden açılır.
+- Homebrew cask ile kurulum (Keceli Mağaza): kurduktan sonra bir kez açınca sormadan kurulur; güncellenince yeni sürüm kendiliğinden açılır.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Homebrew cask'ını uçtan uca dener (Keceli Mağaza'nın ürettiği cask'la aynı biçim):
-# kur → ilk kurulum kendiliğinden, ağ engelli başlatıcı çalışıyor; yükselt → eski
-# sürüm çıkar, yenisi başlar; kaldır → durur, sağ ⌘ geri gelir.
+# kur, kullanıcı bir kez açar → sormadan kurulur, ağ engelli başlatıcı çalışır;
+# yükselt → eski sürüm çıkar, yenisi kendiliğinden başlar; kaldır → durur, sağ ⌘ geri gelir.
 # /Applications'a kurar ve oturumun başlatıcılarını değiştirir: yalnızca CI'da çalıştırın.
 # Kullanım: test/cask-deneme.sh yapi/Super-Arama-2.0.0.dmg
 set -uo pipefail
@@ -24,7 +24,6 @@ calisiyor() { [[ -n "$(calisan_pid)" ]]; }
 durdu() { [[ -z "$(calisan_pid)" ]]; }
 eslem_var() { hidutil property --get UserKeyMapping | tr -d ' \n' | grep -q "HIDKeyboardModifierMappingSrc=30064771303"; }
 eslem_yok() { ! eslem_var; }
-ilk_kurulum_bitti() { ! pgrep -f -- "--ilk-kurulum" >/dev/null; }
 
 cask_yaz() { # <dmg> <sürüm>
     cat <<CASK
@@ -46,10 +45,9 @@ cask "super-arama" do
         args:           ["-dr", "com.apple.quarantine", "{{appdir}}/Super Arama.app"],
         writable_paths: ["Super Arama.app"],
         writable_base:  :appdir
-    run "/usr/bin/open",
-        args:         ["-n", "-g", "{{appdir}}/Super Arama.app", "--args", "--ilk-kurulum"],
-        must_succeed: false
   end
+
+  caveats "Kurulumu bitirmek için Super Arama'yı bir kez açın: open -a 'Super Arama'"
 
   zap trash: [
     "~/Library/LaunchAgents/me.guer.super-arama.plist",
@@ -66,13 +64,18 @@ TAPDIR=$(brew --repository "$TAP")
 mkdir -p "$TAPDIR/Casks"
 brew trust "$TAP" >/dev/null 2>&1 || true
 cask_yaz "$DMG" 2.0.0 >"$TAPDIR/Casks/super-arama.rb"
-# İlk kurulum kutusu (NSAlert) CI'da kimse basmadığı için açık kalır; bitti sayılır.
-kapat_ilk_kurulum() { sleep 6; pkill -f -- "--ilk-kurulum" 2>/dev/null; true; }
+hidutil property --set '{"UserKeyMapping":[]}' >/dev/null # önceki denemelerden kalan eşleme
+# Kurulunca çıkan "kuruldu" kutusu (NSAlert) CI'da kimse basmadığı için açık kalır.
+kuruldu_kutusunu_kapat() { pgrep -f "Super Arama.app/Contents/MacOS/Super Arama$" | while read -r p; do
+    [[ "$p" != "$(calisan_pid)" ]] && kill "$p"; done; true; }
 
 echo "Kur"
 if brew install --cask "$TAP/super-arama"; then iyi "brew install"; else kotu "brew install başarısız"; fi
 [[ -d "$APP" ]] && iyi "uygulama /Applications'ta" || kotu "uygulama /Applications'ta yok"
 if xattr -p com.apple.quarantine "$APP" >/dev/null 2>&1; then kotu "karantina işareti duruyor"; else iyi "karantina yok"; fi
+brew info --cask "$TAP/super-arama" | grep -q "bir kez açın" && iyi "kurulum notu gösterilir" || kotu "kurulum notu yok"
+# Kullanıcı ilk kez açar (Spotlight / Finder): LaunchServices'le, sorusuz kurulmalı.
+if open "$APP"; then iyi "LaunchServices açtı"; else kotu "LaunchServices açmadı"; fi
 if bekle 30 calisiyor; then iyi "başlatıcı çalışıyor (pid $(calisan_pid))"; else kotu "başlatıcı çalışmıyor (ilk kurulum olmadı)"; fi
 ilk=$(calisan_pid)
 komut=$(ps -o command= -p "${ilk:-0}" 2>/dev/null)
@@ -80,7 +83,8 @@ komut=$(ps -o command= -p "${ilk:-0}" 2>/dev/null)
 plutil -extract KeepAlive.PathState xml1 -o - "$HOME/Library/LaunchAgents/$ETIKET.plist" 2>/dev/null | grep -q "$APP" &&
     iyi "başlatıcı PathState ile" || kotu "başlatıcı PathState'siz"
 if bekle 10 eslem_var; then iyi "sağ ⌘ → F18"; else kotu "sağ ⌘ eşlemesi yok"; fi
-kapat_ilk_kurulum
+[[ ! -d "$HOME/Applications/Super Arama.app" ]] && iyi "~/Applications'ta ikinci kopya yok" || kotu "~/Applications'ta kopya var"
+kuruldu_kutusunu_kapat
 
 echo "Yükselt"
 mkdir -p "$GECICI/v2/Super Arama"
@@ -91,7 +95,8 @@ cask_yaz "$GECICI/Super-Arama-2.0.1.dmg" 2.0.1 >"$TAPDIR/Casks/super-arama.rb"
 if brew upgrade --cask "$TAP/super-arama"; then iyi "brew upgrade"; else kotu "brew upgrade başarısız"; fi
 yeni_basladi() { local p; p=$(calisan_pid); [[ -n "$p" && "$p" != "$ilk" ]]; }
 if bekle 30 yeni_basladi; then iyi "eski sürüm çıktı, yenisi başladı (pid $ilk → $(calisan_pid))"; else kotu "yükseltmeden sonra çalışan: $(calisan_pid) (önce $ilk)"; fi
-if bekle 15 ilk_kurulum_bitti; then iyi "yükseltmede soru sorulmadı"; else kotu "yükseltmede ilk kurulum bekliyor"; pkill -f -- "--ilk-kurulum"; fi
+komut=$(ps -o command= -p "$(calisan_pid)" 2>/dev/null)
+[[ "$komut" == "$APP/Contents/MacOS/Super Arama"* ]] && iyi "yeni sürüm yerinde çalışıyor" || kotu "çalışan komut: ${komut:-yok}"
 if bekle 10 eslem_var; then iyi "sağ ⌘ → F18 yükseltmeden sonra da"; else kotu "yükseltmeden sonra eşleme yok"; fi
 
 echo "Kaldır"

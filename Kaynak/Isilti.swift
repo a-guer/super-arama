@@ -61,7 +61,7 @@ final class Isilti {
         let azHareket = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let simdi = CACurrentMediaTime()
         // Açık zeminde parlak renkler daha baskın görünür; hale biraz kısılır.
-        hale.baslat(simdi: simdi, azHareket: azHareket, dinlenme: karanlik ? 0.75 : 0.6)
+        hale.baslat(simdi: simdi, azHareket: azHareket, dinlenme: karanlik ? 0.85 : 0.7)
         cizgi.baslat(simdi: simdi, azHareket: azHareket, dinlenme: 0.9)
         durum = azHareket ? .sabit : .donuyor
     }
@@ -102,13 +102,13 @@ final class IsiltiKatmani: NSView, KutuyaUyar {
 
         maske.fillColor = nil
         maske.strokeColor = CGColor(gray: 0, alpha: 1)
-        maske.lineWidth = tur == .hale ? 8 : 2
+        maske.lineWidth = tur == .hale ? 12 : 2
 
         kesit.mask = maske
         kesit.addSublayer(renk)
         kok.addSublayer(kesit)
         kok.opacity = 0
-        if tur == .hale, let bulanik = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: 14]) {
+        if tur == .hale, let bulanik = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: 18]) {
             // Bulanıklık kökte: kesilmiş (maskeli) çizginin tamamını yumuşatır.
             kok.filters = [bulanik]
         }

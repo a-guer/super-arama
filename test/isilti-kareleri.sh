@@ -12,7 +12,7 @@ gorunum() { osascript -e "tell application \"System Events\" to tell appearance 
 
 for kip in acik koyu; do
     if [[ $kip == koyu ]]; then gorunum true || { echo "koyu görünüme geçilemedi; atlandı"; break; }; fi
-    "$B" --goster "ayar" &
+    "$B" --goster "settings" &
     pid=$!
     onceki=0
     for an in 0.15 0.5 0.9 1.6 3.0; do
@@ -25,4 +25,5 @@ for kip in acik koyu; do
     sleep 0.5
 done
 gorunum false || true
+"$B" --eslemeyi-kaldir # --goster sağ ⌘ eşlemesini kurmuştu
 ls "$HEDEF"

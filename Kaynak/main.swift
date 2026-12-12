@@ -15,9 +15,11 @@
 //                                      kutu görünmez açılır (test/test.sh bunu kullanır)
 //   "Super Arama" --ayarlar            ayarlar penceresiyle başlatır
 //   "Super Arama" --eslemeyi-kaldir    sağ ⌘'i geri ⌘ yapar ve çıkar (kaldir.sh)
+//   "Super Arama" --ilk-kurulum        kurulu değilse sormadan kurar, kuruluysa başlatır
 //
-// Homebrew (Keceli Mağaza) kurunca uygulamayı `--ilk-kurulum` ile bir kez açar: bu
-// kullanıcıya kurulu değilse sormadan kurar, kuruluysa yalnız başlatır.
+// Homebrew (Keceli Mağaza) /Applications'a kurar; kullanıcı ilk kez açınca uygulama
+// kendini sormadan kurar (Applications klasöründeyse). Homebrew'un kurulum sonrası
+// adımları korumalı alanda koştuğu için uygulamayı kendisi açamaz.
 
 import AppKit
 import Carbon.HIToolbox
@@ -186,11 +188,13 @@ if !denemeKipi, ProcessInfo.processInfo.environment["SUPER_ARAMA_AJAN"] == nil {
     UserDefaults.standard.set(true, forKey: "ayarlariAc")
     if launchctl(["kickstart", "gui/\(getuid())/\(kimlik)"]) == 0 { exit(0) }
     UserDefaults.standard.removeObject(forKey: "ayarlariAc")
+    // Bir Applications klasörüne kurulmuş (Homebrew, elle sürükleme): açmak kurmak demek.
+    let uygulamaKlasorleri = ["/Applications/", NSHomeDirectory() + "/Applications/"]
+    if uygulamaKlasorleri.contains(where: Bundle.main.bundlePath.hasPrefix) { ilkKurulum() }
     kurulumuOner()
 }
 
-// Homebrew kurduktan ya da yükselttikten sonra (cask'taki postflight_steps): başlatıcı
-// zaten bu pakete bakıyorsa yalnız başlatır, yoksa sormadan kurar ve haber verir.
+// Başlatıcı zaten bu pakete bakıyorsa yalnız başlatır, yoksa sormadan kurar ve haber verir.
 func ilkKurulum() -> Never {
     let kayitli = (NSDictionary(contentsOfFile: baslaticiYolu)?["ProgramArguments"] as? [String])?.last
     if let kayitli, let bu = Bundle.main.executablePath,
