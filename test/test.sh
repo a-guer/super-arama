@@ -60,10 +60,43 @@ else
 fi
 bak "önekten sonra boşluk yoksa uygulama araması" "$(kutu "sg")" "durum Bulunamadı"
 
+echo "Işıltı"
+bak "açılınca kenar ışıldar" "$(kutu ayar)" "isilti donuyor"
+bak "pencere kutudan her yanda pay kadar büyük" "$(kutu ayar)" "isilti donuyor pay 44 kutu 600x"
+defaults write "$ETIKET" isilti -bool false
+bak "ayarlardan kapatılınca ışıldamaz" "$(kutu ayar)" "isilti kapali"
+defaults delete "$ETIKET" isilti
+
+echo "Kurulum hedefi (kur.sh, dokunmadan)"
+kuru() { SUPER_ARAMA_KURU=1 SUPER_ARAMA_KAYNAK="$1" bash "$KOK/kur.sh"; }
+bak "/Applications'taki paket (Homebrew) yerinde kurulur" "$(kuru "/Applications/Super Arama.app" | head -1)" \
+    "hedef /Applications/Super Arama.app"
+bak "~/Applications'taki paket yerinde kurulur" "$(kuru "$HOME/Applications/Super Arama.app" | head -1)" \
+    "hedef $HOME/Applications/Super Arama.app"
+bak "başka yerdeki paket ~/Applications'a kopyalanır" "$(kuru "$KOK/yapi/Super Arama.app" | head -1)" \
+    "hedef $HOME/Applications/Super Arama.app"
+kuru "/Applications/Super Arama.app" | sed 1d >"$GECICI/ajan.plist"
+if plutil -lint "$GECICI/ajan.plist" >/dev/null; then iyi "başlatıcı plist'i geçerli"; else kotu "başlatıcı plist'i geçersiz"; fi
+bak "başlatıcı uygulama varken açık tutar (PathState)" \
+    "$(plutil -extract KeepAlive.PathState xml1 -o - "$GECICI/ajan.plist")" "/Applications/Super Arama.app/Contents/MacOS/Super Arama"
+bak "başlatıcı ağ engeliyle başlatır" "$(plutil -extract ProgramArguments.0 raw -o - "$GECICI/ajan.plist")" "/usr/bin/sandbox-exec"
+
+echo "Paket"
+P="$KOK/yapi/Super Arama.app"
+bak "evrensel ikili" "$(lipo -archs "$P/Contents/MacOS/Super Arama")" "x86_64 arm64"
+bak "en düşük macOS ikilide 26.0" "$(vtool -show-build "$P/Contents/MacOS/Super Arama" 2>/dev/null | awk '/minos/{print $2}' | sort -u | tr '\n' ' ')" "26.0"
+bak "Info.plist sürümü" "$(plutil -extract CFBundleShortVersionString raw -o - "$P/Contents/Info.plist")" "2.0.0"
+bak "Info.plist en düşük macOS" "$(plutil -extract LSMinimumSystemVersion raw -o - "$P/Contents/Info.plist")" "26.0"
+if codesign --verify --strict "$P" 2>/dev/null; then iyi "imza geçerli"; else kotu "imza geçersiz"; fi
+
 echo "Dosya araması"
-bak "f Eslem.swift (Spotlight dizini)" "$(kutu "f Eslem.swift")" "sonuc Eslem.swift"
-bak "f bulunmayan → Dosya bulunamadı" "$(kutu "f zzqqxxyy")" "durum Dosya bulunamadı"
-yok "~/Library gösterilmez" "$(kutu "f Preferences")" "~/Library/"
+if mdutil -s / 2>/dev/null | grep -qi "indexing enabled"; then
+    bak "f Eslem.swift (Spotlight dizini)" "$(kutu "f Eslem.swift")" "sonuc Eslem.swift"
+    bak "f bulunmayan → Dosya bulunamadı" "$(kutu "f zzqqxxyy")" "durum Dosya bulunamadı"
+    yok "~/Library gösterilmez" "$(kutu "f Preferences")" "~/Library/"
+else
+    bilgi "Spotlight dizini kapalı; atlandı"
+fi
 
 echo "Ağ"
 if grep -rnE 'URLSession|NWConnection|import Network|CFStream|socket\(|WKWebView' "$KOK/Kaynak" >/dev/null; then

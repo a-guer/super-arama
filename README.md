@@ -12,6 +12,10 @@ Uygulamanın kendisi internete hiç çıkmaz: işletim sistemi ağ erişimini ka
 | `yt zsuat` | Enter FreeTube'u o YouTube aramasıyla açar |
 | `sg`, `sd`, `ss`, `sb` + arama | Enter varsayılan tarayıcıda Google, DuckDuckGo, Startpage, Brave Search |
 
+Kutu açılınca kenarı Google'ın dört rengiyle ışıldar (AI Mode kutusundaki gibi):
+renkler kenarda bir tur hızla, sonra yavaşça döner; yumuşak bir hale dışarı taşar ve
+nefes alır. Ayarlardan kapatılabilir; Hareketi Azalt açıksa dönmez, yalnızca belirir.
+
 Oklar ve Tab seçer (uzun listede PageUp/PageDown), Enter ya da tıklama açar,
 **⌘Enter** uygulamayı ya da dosyayı Finder'da gösterir. Escape, sağ ⌘'e yeniden
 basmak ya da dışarı tıklamak kapatır. Ararken "Aranıyor…", sonuç yoksa
@@ -34,9 +38,26 @@ More Gestures → Show Desktop kapatılınca ikisi birlikte kapanır. Spotlight'
 ⌘Space kısayolu System Settings → Keyboard → Keyboard Shortcuts → Spotlight'tan
 kaldırılabilir; Spotlight dizini kalmalı (`f` onu kullanır).
 
-macOS 26 (Tahoe) ile denendi.
+macOS 26 (Tahoe) ve macOS 27 (Golden Gate) ile çalışır; evrensel ikili (Apple çipi ve
+Intel). Her sürüm GitHub Actions'ta macOS 27 üzerinde derlenir ve denenir
+(`.github/workflows/mac.yml`).
 
 ## Kurulum ve geri alma
+
+### Homebrew (Keceli Mağaza)
+
+```bash
+brew install --cask keceli/magaza/super-arama     # kurar ve hemen başlatır
+brew upgrade --cask super-arama                   # yeni sürüm kendiliğinden açılır
+brew uninstall --cask --zap super-arama           # durdurur, sağ ⌘ yine ⌘ olur, ayarları siler
+```
+
+Uygulama `/Applications`'a kurulur; Homebrew onu bir kez `--ilk-kurulum` ile açar, o da
+başlatıcıyı (LaunchAgent) yerinde kurar. Başlatıcı uygulama dosyası varken onu açık tutar
+(`PathState`); güncellemede eski paket gidince uygulama çıkar, yeni paket gelince yeni
+sürüm başlar. Her sürümün dmg'si GitHub'daki sürüm sayfasında da durur.
+
+### Kaynaktan
 
 ```bash
 ./kur.sh      # derler, ~/Applications'a kurar, girişte başlatır; tekrar çalıştırmak günceller
@@ -73,13 +94,18 @@ defaults write me.guer.super-arama kisayol opt+space   # cmd, opt, ctrl, shift +
 |---|---|
 | `Kaynak/main.swift` | Başlangıç, kısayol, açılış yolları, deneme seçenekleri |
 | `Kaynak/Kutu.swift` | Arama kutusu: önekler, liste, klavye, açma |
+| `Kaynak/Isilti.swift` | Kutunun gökkuşağı ışıltısı ve gölgesi (Core Animation) |
 | `Kaynak/Arama.swift` | Uygulama dizini (sıralama, gizlenenler) ve dosya araması |
 | `Kaynak/Ayarlar.swift` | Ayarlar penceresi |
 | `Kaynak/Eslem.swift` | Sağ ⌘ → F18 tuş eşlemesi |
 | `Info.plist`, `derle.sh` | Uygulama paketi |
 | `paket.sh` | Başka kullanıcı için kurulum paketi (`dagitim/`) |
+| `dmg.sh` | Mağaza için disk görüntüsü (`yapi/Super-Arama-<sürüm>.dmg`) |
 | `kur.sh`, `kaldir.sh` | Kurulum: `~/Applications/Super Arama.app` ve `~/Library/LaunchAgents/me.guer.super-arama.plist` |
 | `test/test.sh` | Deneme betiği |
+| `test/ls-deneme.sh` | Uygulamayı LaunchServices'le (Finder/Spotlight gibi) açar |
+| `test/isilti-kareleri.sh` | Işıltıdan ekran görüntüleri (CI) |
+| `test/cask-deneme.sh` | Homebrew cask'ı uçtan uca: kur, yükselt, kaldır (CI) |
 
 ## Ağ engeli
 

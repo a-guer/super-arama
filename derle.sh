@@ -16,6 +16,24 @@ SDK_KOKU="$(xcrun --show-sdk-platform-path 2>/dev/null || true)/Developer/SDKs"
 SDK="$SDK_KOKU/MacOSX$(sw_vers -productVersion | cut -d. -f1).sdk"
 [[ -d "$SDK" ]] || SDK="$(xcrun --show-sdk-path)"
 
-swiftc -O -swift-version 5 -sdk "$SDK" -o "$APP/Contents/MacOS/Super Arama" "$KOK"/Kaynak/*.swift
+# Evrensel ikili: Apple çipli Mac'ler ve Intel (macOS 26 Intel'i destekleyen son sürüm).
+ALT_SINIR=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$KOK/Info.plist")
+GECICI=$(mktemp -d "${TMPDIR:-/tmp}/super-arama-derle.XXXXXX")
+trap 'rm -rf "$GECICI"' EXIT
+for mimari in arm64 x86_64; do
+    swiftc -O -swift-version 5 -sdk "$SDK" -target "$mimari-apple-macos$ALT_SINIR" \
+        -o "$GECICI/$mimari" "$KOK"/Kaynak/*.swift
+done
+lipo -create -output "$APP/Contents/MacOS/Super Arama" "$GECICI/arm64" "$GECICI/x86_64"
+
+# Xcode'un her uygulamaya koyduğu derleme bilgileri; LaunchServices uygulamayı bunlarla tanır.
+SDK_SURUMU=$(xcrun --sdk "$SDK" --show-sdk-version 2>/dev/null || sw_vers -productVersion)
+PB=/usr/libexec/PlistBuddy
+for anahtar in "DTPlatformName string macosx" "DTPlatformVersion string $SDK_SURUMU" \
+               "DTSDKName string macosx$SDK_SURUMU" "BuildMachineOSBuild string $(sw_vers -buildVersion)"; do
+    read -r ad tur deger <<<"$anahtar"
+    "$PB" -c "Delete :$ad" "$APP/Contents/Info.plist" 2>/dev/null || true
+    "$PB" -c "Add :$ad $tur $deger" "$APP/Contents/Info.plist"
+done
 codesign --force --sign - "$APP"
 echo "$APP"
