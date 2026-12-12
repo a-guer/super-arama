@@ -98,6 +98,11 @@ if codesign --verify --strict "$P" 2>/dev/null; then iyi "imza geçerli"; else k
 
 echo "Dosya araması"
 if mdutil -s / 2>/dev/null | grep -qi "indexing enabled"; then
+    # Yeni indirilen kaynak henüz dizinde olmayabilir (CI): dizinlet ve bekle.
+    if ! mdfind -name Eslem.swift | grep -q "$KOK/Kaynak/Eslem.swift"; then
+        mdimport "$KOK/Kaynak" 2>/dev/null
+        for _ in $(seq 40); do mdfind -name Eslem.swift | grep -q "$KOK/Kaynak/Eslem.swift" && break; sleep 0.5; done
+    fi
     bak "f Eslem.swift (Spotlight dizini)" "$(kutu "f Eslem.swift")" "sonuc Eslem.swift"
     bak "f bulunmayan → Dosya bulunamadı" "$(kutu "f zzqqxxyy")" "durum Dosya bulunamadı"
     yok "~/Library gösterilmez" "$(kutu "f Preferences")" "~/Library/"
