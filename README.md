@@ -60,6 +60,19 @@ ilk açılışı kullanıcı yapar. Applications klasöründeki Super Arama ilk 
 başlar. Eski `~/Applications` kopyası varsa kaldırılır. Her sürümün dmg'si GitHub'daki
 sürüm sayfasında da durur.
 
+### Her şeyiyle kaldırma
+
+Nasıl kurulduğu bilinmiyorsa (eski sürüm, Homebrew, elle kopyalanmış) tek betik yeter:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/a-guer/super-arama/main/tamamen-kaldir.sh
+bash tamamen-kaldir.sh       # bulduklarını listeler, onay ister; -n yalnız listeler, -e sormaz
+```
+
+Homebrew kurulumunu, `/Applications`, `~/Applications` ve İndirilenler/Masaüstü/Belgeler'deki
+kopyaları (Spotlight'ın bildikleri de), açılışta başlatıcıyı, sağ ⌘ eşlemesini, ayarları ve
+önbellekleri kaldırır. Kopyalar Çöp Sepeti'ne gider; başka tuş eşlemelerine dokunulmaz.
+
 ### Kaynaktan
 
 ```bash
@@ -105,10 +118,13 @@ defaults write me.guer.super-arama kisayol opt+space   # cmd, opt, ctrl, shift +
 | `paket.sh` | Başka kullanıcı için kurulum paketi (`dagitim/`) |
 | `dmg.sh` | Mağaza için disk görüntüsü (`yapi/Super-Arama-<sürüm>.dmg`) |
 | `kur.sh`, `kaldir.sh` | Kurulum: `~/Applications/Super Arama.app` ve `~/Library/LaunchAgents/me.guer.super-arama.plist` |
+| `tamamen-kaldir.sh` | Her yerde arar, her şeyiyle kaldırır (Homebrew, eski sürüm, kopyalar) |
 | `test/test.sh` | Deneme betiği |
 | `test/ls-deneme.sh` | Uygulamayı LaunchServices'le (Finder/Spotlight gibi) açar |
 | `test/isilti-kareleri.sh` | Işıltıdan ekran görüntüleri (CI) |
 | `test/cask-deneme.sh` | Homebrew cask'ı uçtan uca: kur, yükselt, kaldır (CI) |
+| `test/kaldir-deneme.sh` | `tamamen-kaldir.sh` uçtan uca (CI) |
+| `test/cask-yaz.sh` | Denemeler için yerel dmg'li cask |
 
 ## Ağ engeli
 
