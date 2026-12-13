@@ -82,6 +82,10 @@ while IFS= read -r p; do
     [[ "$p" == "$AJAN" ]] || baslaticilar+=("$p")
 done < <(grep -l "$AD.app" "$HOME"/Library/LaunchAgents/*.plist 2>/dev/null)
 
+# Dosyası silinmiş (ör. brew --zap sonrası) ama launchd'de hâlâ yüklü başlatıcı.
+yuklu=""
+launchctl print "gui/$(id -u)/$ETIKET" >/dev/null 2>&1 && yuklu=1
+
 calisiyor=$(pgrep -f "$AD.app/Contents/MacOS/$AD" 2>/dev/null | tr '\n' ' ')
 eslem_var=""
 bizim_eslem_var && eslem_var=1
@@ -102,6 +106,7 @@ bos=1
 [[ -n "$brew_kurulu" ]] && { echo "  Homebrew kurulumu: super-arama"; bos=""; }
 for y in "${uygulamalar[@]+"${uygulamalar[@]}"}"; do echo "  uygulama: $y"; bos=""; done
 for p in "${baslaticilar[@]+"${baslaticilar[@]}"}"; do echo "  açılışta başlatıcı: $p"; bos=""; done
+[[ -n "$yuklu" ]] && { echo "  açılışta başlatıcı (launchd'de yüklü): $ETIKET"; bos=""; }
 [[ -n "$calisiyor" ]] && { echo "  çalışan süreç: $calisiyor"; bos=""; }
 [[ -n "$eslem_var" ]] && { echo "  tuş eşlemesi: sağ ⌘ → F18"; bos=""; }
 for p in "${ayarlar[@]+"${ayarlar[@]}"}"; do echo "  ayar/önbellek: $p"; bos=""; done

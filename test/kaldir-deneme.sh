@@ -35,9 +35,12 @@ mkdir -p "$TAPDIR/Casks"
 brew trust "$TAP" >/dev/null 2>&1 || true
 "$KOK/test/cask-yaz.sh" "$DMG" 2.0.0 >"$TAPDIR/Casks/super-arama.rb"
 hidutil property --set '{"UserKeyMapping":[]}' >/dev/null
+# Önceki denemeden launchd'de kalmış olabilir; ilk açılış başlatıcıyı baştan yazsın.
+launchctl bootout "$ALAN/$ETIKET" 2>/dev/null
 brew install --cask "$TAP/super-arama" >/dev/null && iyi "brew install" || kotu "brew install başarısız"
 open "$APP"
 bekle 30 calisiyor && iyi "Homebrew kurulumu çalışıyor" || kotu "başlatıcı çalışmıyor"
+[[ -f "$HOME/Library/LaunchAgents/$ETIKET.plist" ]] && iyi "başlatıcı plist'i yazıldı" || kotu "başlatıcı plist'i yok"
 bekle 10 bizim_eslem && iyi "sağ ⌘ → F18" || kotu "sağ ⌘ eşlemesi yok"
 # Kurulunca çıkan "kuruldu" kutusunu kapat (CI'da kimse basmaz).
 pgrep -f "Super Arama.app/Contents/MacOS/Super Arama$" | while read -r p; do [[ "$p" != "$(calisan_pid)" ]] && kill "$p"; done
@@ -54,7 +57,8 @@ liste=$("$KOK/tamamen-kaldir.sh" -n); kod=$?
 printf '%s\n' "$liste" | sed 's/^/    /'
 [[ $kod == 0 ]] && iyi "çıkış 0" || kotu "çıkış $kod"
 for beklenen in "Homebrew kurulumu" "uygulama: $APP" "uygulama: $ESKI" "uygulama: $INEN" \
-                "açılışta başlatıcı" "çalışan süreç" "sağ ⌘ → F18" "Preferences/$ETIKET.plist"; do
+                "açılışta başlatıcı: $HOME/Library/LaunchAgents/$ETIKET.plist" \
+                "açılışta başlatıcı (launchd'de yüklü)" "çalışan süreç" "sağ ⌘ → F18" "Preferences/$ETIKET.plist"; do
     [[ "$liste" == *"$beklenen"* ]] && iyi "listede: $beklenen" || kotu "listede yok: $beklenen"
 done
 calisiyor && [[ -d "$ESKI" ]] && iyi "-n hiçbir şeye dokunmadı" || kotu "-n bir şeyleri değiştirdi"
