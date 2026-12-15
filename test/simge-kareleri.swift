@@ -4,11 +4,15 @@ import AppKit
 
 let arg = CommandLine.arguments
 guard arg.count == 3 else { FileHandle.standardError.write("kullanım: <app> <klasör>\n".data(using: .utf8)!); exit(2) }
+// Göreli yolu çalışma klasörüne göre tam yola çevir: NSWorkspace göreli yolda dosyayı bulamaz,
+// genel belge simgesi döndürür.
+let uygulama = URL(fileURLWithPath: arg[1]).standardizedFileURL.path
+guard FileManager.default.fileExists(atPath: uygulama) else { FileHandle.standardError.write("yok: \(uygulama)\n".data(using: .utf8)!); exit(1) }
 let klasor = URL(fileURLWithPath: arg[2])
 try FileManager.default.createDirectory(at: klasor, withIntermediateDirectories: true)
 
 func kaydet(_ ad: String, boyut: Int, gorunum: NSAppearance.Name) throws {
-    let simge = NSWorkspace.shared.icon(forFile: arg[1])
+    let simge = NSWorkspace.shared.icon(forFile: uygulama)
     guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: boyut, pixelsHigh: boyut,
                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                      colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { exit(1) }
