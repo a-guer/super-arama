@@ -103,11 +103,19 @@ if codesign --verify --strict "$P" 2>/dev/null; then iyi "imza geçerli"; else k
 echo "Dosya araması"
 if mdutil -s / 2>/dev/null | grep -qi "indexing enabled"; then
     # Yeni indirilen kaynak henüz dizinde olmayabilir (CI): dizinlet ve bekle.
-    if ! mdfind -name Eslem.swift | grep -q "$KOK/Kaynak/Eslem.swift"; then
+    # Koşucuda Spotlight bazen 20 sn'den uzun gecikir: 2 dakikaya dek bekle, arada yeniden dizinlet.
+    dizinde() { mdfind -name Eslem.swift 2>/dev/null | grep -q "$KOK/Kaynak/Eslem.swift"; }
+    if ! dizinde; then
         mdimport "$KOK/Kaynak" 2>/dev/null
-        for _ in $(seq 40); do mdfind -name Eslem.swift | grep -q "$KOK/Kaynak/Eslem.swift" && break; sleep 0.5; done
+        for i in $(seq 240); do
+            dizinde && break
+            (( i % 20 == 0 )) && mdimport "$KOK/Kaynak/Eslem.swift" 2>/dev/null
+            sleep 0.5
+        done
+        dizinde || bilgi "Spotlight 2 dakikada dizinlemedi"
     fi
-    bak "f Eslem.swift (Spotlight dizini)" "$(kutu "f Eslem.swift")" "sonuc Eslem.swift"
+    for _ in 1 2 3; do sonuc=$(kutu "f Eslem.swift"); [[ "$sonuc" == *"sonuc Eslem.swift"* ]] && break; sleep 2; done
+    bak "f Eslem.swift (Spotlight dizini)" "$sonuc" "sonuc Eslem.swift"
     bak "f bulunmayan → Dosya bulunamadı" "$(kutu "f zzqqxxyy")" "durum Dosya bulunamadı"
     yok "~/Library gösterilmez" "$(kutu "f Preferences")" "~/Library/"
 else
