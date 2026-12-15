@@ -1,3 +1,9 @@
+## Super Arama 2.0.1
+
+- Uygulamanın artık kendi simgesi var: halkası kutunun ışıltısındaki renklerle dönen bir büyüteç.
+  macOS 26 ve sonrasında katmanlı cam simge olarak görünür (açık, koyu ve renklendirilmiş görünümlere uyar);
+  Finder, Spotlight, Launchpad ve Keceli Mağaza'da genel simge yerine bu çıkar.
+
 ## Super Arama 2.0.0
 
 - macOS 27 Golden Gate: Xcode 27 / macOS 27 SDK ile derlendi; evrensel ikili (Apple çipi + Intel), en düşük macOS 26.

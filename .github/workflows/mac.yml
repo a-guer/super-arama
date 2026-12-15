@@ -44,6 +44,9 @@ jobs:
       - name: Işıltı kareleri
         run: test/isilti-kareleri.sh yapi/kareler
 
+      - name: Simge kareleri (macOS'un gösterdiği simge, açık/koyu)
+        run: swift test/simge-kareleri.swift "yapi/Super Arama.app" yapi/kareler
+
       - name: dmg
         run: DERLEME_YOK=1 ./dmg.sh
 

@@ -92,7 +92,11 @@ echo "Paket"
 P="$KOK/yapi/Super Arama.app"
 bak "evrensel ikili" "$(lipo -archs "$P/Contents/MacOS/Super Arama")" "x86_64 arm64"
 bak "en düşük macOS ikilide 26.0" "$(vtool -show-build "$P/Contents/MacOS/Super Arama" 2>/dev/null | awk '/minos/{print $2}' | sort -u | tr '\n' ' ')" "26.0"
-bak "Info.plist sürümü" "$(plutil -extract CFBundleShortVersionString raw -o - "$P/Contents/Info.plist")" "2.0.0"
+bak "Info.plist sürümü" "$(plutil -extract CFBundleShortVersionString raw -o - "$P/Contents/Info.plist")" "2.0.1"
+bak "simge adı (katmanlı simge, macOS 26+)" "$(plutil -extract CFBundleIconName raw -o - "$P/Contents/Info.plist")" "AppIcon"
+bak "Assets.car'da AppIcon var" \
+    "$(xcrun assetutil --info "$P/Contents/Resources/Assets.car" 2>/dev/null | grep -c '"Name" : "AppIcon"' | awk '{print ($1>0)?"var":"yok"}')" "var"
+bak "eski sistemler için AppIcon.icns" "$([[ -s "$P/Contents/Resources/AppIcon.icns" ]] && echo var || echo yok)" "var"
 bak "Info.plist en düşük macOS" "$(plutil -extract LSMinimumSystemVersion raw -o - "$P/Contents/Info.plist")" "26.0"
 if codesign --verify --strict "$P" 2>/dev/null; then iyi "imza geçerli"; else kotu "imza geçersiz"; fi
 
